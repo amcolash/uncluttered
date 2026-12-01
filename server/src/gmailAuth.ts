@@ -10,9 +10,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CREDENTIALS_PATH = path.join(__dirname, '../data/credentials.json');
 const TOKEN_PATH = path.join(__dirname, '../data/token.json');
 
-// This port must be registered as an authorized redirect URI in Google Cloud Console!
-// http://localhost:7001/oauth2callback
+// Default fallback if no request host is provided; in practice the server
+// derives the callback URI from the incoming request (or OAUTH_REDIRECT_URI).
 const OAUTH_CALLBACK_PORT = 7001;
+const DEFAULT_REDIRECT_URI = `http://localhost:${OAUTH_CALLBACK_PORT}/oauth2callback`;
 
 const SCOPES = ['https://www.googleapis.com/auth/gmail.modify'];
 
@@ -23,6 +24,7 @@ interface CredentialsFile {
 
 let oAuth2ClientInstance: OAuth2Client | null = null;
 let cachedAuthUrl: string | null = null;
+let cachedRedirectUri: string | null = null;
 let authUrlExpiresAt: number = 0;
 
 async function getOAuthClientInstance(): Promise<OAuth2Client> {
@@ -42,9 +44,8 @@ async function getOAuthClientInstance(): Promise<OAuth2Client> {
 
   const creds: CredentialsFile = JSON.parse(raw);
   const { client_id, client_secret } = creds.installed ?? creds.web!;
-  const redirectUri = `http://localhost:${OAUTH_CALLBACK_PORT}/oauth2callback`;
 
-  oAuth2ClientInstance = new google.auth.OAuth2(client_id, client_secret, redirectUri);
+  oAuth2ClientInstance = new google.auth.OAuth2(client_id, client_secret, DEFAULT_REDIRECT_URI);
 
   // Persist updated tokens (e.g. when a refresh_token rotation returns a new one)
   oAuth2ClientInstance.on('tokens', async (newTokens) => {
@@ -60,15 +61,16 @@ async function getOAuthClientInstance(): Promise<OAuth2Client> {
   return oAuth2ClientInstance;
 }
 
-function createAuthUrl(client: OAuth2Client): string {
+function createAuthUrl(client: OAuth2Client, redirectUri: string): string {
   return client.generateAuthUrl({
     access_type: 'offline',
     scope: SCOPES,
     prompt: 'consent',
+    redirect_uri: redirectUri,
   });
 }
 
-export async function resetAuth(): Promise<{ success: boolean; url: string }> {
+export async function resetAuth(redirectUri = DEFAULT_REDIRECT_URI): Promise<{ success: boolean; url: string }> {
   console.log('[GmailAuth] Resetting authentication state...');
   try {
     await fs.rm(TOKEN_PATH, { force: true });
@@ -78,18 +80,20 @@ export async function resetAuth(): Promise<{ success: boolean; url: string }> {
 
   oAuth2ClientInstance = null;
   cachedAuthUrl = null;
+  cachedRedirectUri = null;
   authUrlExpiresAt = 0;
 
   const client = await getOAuthClientInstance();
-  cachedAuthUrl = createAuthUrl(client);
+  cachedAuthUrl = createAuthUrl(client, redirectUri);
+  cachedRedirectUri = redirectUri;
   authUrlExpiresAt = Date.now() + 1000 * 60 * 60;
 
   return { success: true, url: cachedAuthUrl };
 }
 
-export async function authorizeWithCode(code: string): Promise<void> {
+export async function authorizeWithCode(code: string, redirectUri = DEFAULT_REDIRECT_URI): Promise<void> {
   const client = await getOAuthClientInstance();
-  const { tokens } = await client.getToken(code);
+  const { tokens } = await client.getToken({ code, redirect_uri: redirectUri });
 
   let existing: Record<string, unknown> = {};
   try {
@@ -105,6 +109,7 @@ export async function authorizeWithCode(code: string): Promise<void> {
   console.log(`[GmailAuth] Token saved to ${TOKEN_PATH}`);
 
   cachedAuthUrl = null;
+  cachedRedirectUri = null;
   authUrlExpiresAt = 0;
 }
 
@@ -130,13 +135,16 @@ async function verifyToken(client: OAuth2Client): Promise<boolean> {
   }
 }
 
-export async function checkAuthStatus(): Promise<{ tokenValid: boolean; url?: string }> {
+export async function checkAuthStatus(
+  redirectUri = DEFAULT_REDIRECT_URI
+): Promise<{ tokenValid: boolean; url?: string }> {
   const client = await getOAuthClientInstance();
   const isValid = await verifyToken(client);
 
   if (!isValid) {
-    if (!cachedAuthUrl || Date.now() > authUrlExpiresAt) {
-      cachedAuthUrl = createAuthUrl(client);
+    if (!cachedAuthUrl || cachedRedirectUri !== redirectUri || Date.now() > authUrlExpiresAt) {
+      cachedAuthUrl = createAuthUrl(client, redirectUri);
+      cachedRedirectUri = redirectUri;
       authUrlExpiresAt = Date.now() + 1000 * 60 * 60; // Cache for 1 hour
     }
     return { tokenValid: false, url: cachedAuthUrl };
@@ -144,6 +152,7 @@ export async function checkAuthStatus(): Promise<{ tokenValid: boolean; url?: st
 
   // Clear cache if we suddenly become valid
   cachedAuthUrl = null;
+  cachedRedirectUri = null;
   return { tokenValid: true };
 }
 

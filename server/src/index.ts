@@ -135,9 +135,30 @@ async function batchProcessEmails(
 
 // ── Auth endpoints ──────────────────────────────────────────────────────────
 
-app.get('/api/auth/status', async (_req, res) => {
+function getOAuthRedirectUri(req: express.Request): string {
+  if (process.env.OAUTH_REDIRECT_URI) {
+    return process.env.OAUTH_REDIRECT_URI;
+  }
+
+  const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const cfVisitor = req.get('cf-visitor');
+  let cfScheme: string | undefined;
+  if (cfVisitor) {
+    try {
+      cfScheme = (JSON.parse(cfVisitor) as { scheme?: string }).scheme;
+    } catch {
+      // Ignore malformed cf-visitor header
+    }
+  }
+
+  const proto = forwardedProto || cfScheme || req.protocol;
+  const host = req.get('x-forwarded-host')?.split(',')[0]?.trim() || req.get('host') || `localhost:${port}`;
+  return `${proto}://${host}/oauth2callback`;
+}
+
+app.get('/api/auth/status', async (req, res) => {
   try {
-    const status = await checkAuthStatus();
+    const status = await checkAuthStatus(getOAuthRedirectUri(req));
     res.json(status);
   } catch (err) {
     console.error('[Auth] Failed to check status:', err);
@@ -145,9 +166,9 @@ app.get('/api/auth/status', async (_req, res) => {
   }
 });
 
-app.post('/api/auth/reset', async (_req, res) => {
+app.post('/api/auth/reset', async (req, res) => {
   try {
-    const result = await resetAuth();
+    const result = await resetAuth(getOAuthRedirectUri(req));
     res.json(result);
   } catch (err) {
     console.error('[Auth] Failed to reset auth:', err);
@@ -172,7 +193,7 @@ app.get('/oauth2callback', async (req, res) => {
   }
 
   try {
-    await authorizeWithCode(code);
+    await authorizeWithCode(code, getOAuthRedirectUri(req));
     // Run sync in the background so redirect responds immediately without browser timeout
     syncEmails().catch((err) => console.error('[GmailSync] Post-auth sync failed:', err));
     res.redirect(`${redirectBase}/?auth=success`);
