@@ -4,21 +4,19 @@ import { FaArchive, FaQuestion, FaStar, FaTrash } from 'react-icons/fa';
 import { twMerge } from 'tailwind-merge';
 import { formatCategory } from 'utilities/util';
 
-import type { Category, Email, EmailActions } from 'hooks/useEmails';
+import type { Email, EmailActions } from 'hooks/useEmails';
 
-import { EmailModal } from './EmailModal';
 import { Badge } from './ui/Badge';
 
 export interface InboxCardProps {
   email: Email;
   actions: EmailActions;
-  categories?: Category[];
+  onOpen: (emailId: string) => void;
 }
 
 const SWIPE_THRESHOLD = 80;
 
-export function InboxCard({ email, actions, categories = [] }: InboxCardProps) {
-  const [modalOpen, setModalOpen] = useState(false);
+export function InboxCard({ email, actions, onOpen }: InboxCardProps) {
   const categoryKey = email.userOverrideCategory || email.aiCategory || 'UNKNOWN';
 
   const x = useMotionValue(0);
@@ -60,11 +58,10 @@ export function InboxCard({ email, actions, categories = [] }: InboxCardProps) {
 
   const handleCardClick = () => {
     if (isDraggingRef.current || Math.abs(x.get()) > 5) return;
-    setModalOpen(true);
+    onOpen(email.id);
   };
 
   return (
-    <>
       <motion.article
         aria-label={email.subject}
         layout
@@ -206,15 +203,5 @@ export function InboxCard({ email, actions, categories = [] }: InboxCardProps) {
           </footer>
         </motion.div>
       </motion.article>
-
-      {modalOpen && (
-        <EmailModal
-          email={email}
-          actions={actions}
-          categories={categories}
-          onClose={() => setModalOpen(false)}
-        />
-      )}
-    </>
   );
 }

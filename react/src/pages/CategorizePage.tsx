@@ -242,7 +242,7 @@ export function CategorizePage() {
           </div>
         ) : (
           /* ── SINGLE SWIPE MODE ── */
-          <div className="gap-md flex w-full max-w-4xl flex-col items-center">
+          <div className="gap-3xl flex w-full max-w-4xl flex-col items-center">
             <PageHeader
               title="Review Emails"
               count={emails.length}

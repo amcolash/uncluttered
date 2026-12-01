@@ -188,7 +188,7 @@ export function EmailModal({ email, onClose, actions, categories = [], onCategor
         {data.html ? (
           <iframe
             title="Email preview"
-            className="rounded-control border-border-default h-full min-h-[350px] w-full flex-1 border bg-white"
+            className="rounded-control border-border-default p-md h-full min-h-86 w-full flex-1 border bg-white"
             srcDoc={data.html}
           />
         ) : (

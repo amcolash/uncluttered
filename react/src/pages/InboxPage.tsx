@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { FaArchive, FaTrash } from 'react-icons/fa';
 import { useSearchParams } from 'react-router-dom';
 import { formatCategory } from 'utilities/util';
 
 import { AppSidebar } from 'components/AppSidebar';
 import { EmailBundle } from 'components/EmailBundle';
+import { EmailModal } from 'components/EmailModal';
 import { MobileNavHeader } from 'components/MobileNavHeader';
 import { Button } from 'components/ui/Button';
 import { EmptyState } from 'components/ui/EmptyState';
@@ -14,8 +16,10 @@ import { useEmails } from 'hooks/useEmails';
 export function InboxPage() {
   const breakpoint = useBreakpoint();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedEmailId, setSelectedEmailId] = useState<string | null>(null);
 
   const { categories: rawCategories, emails, actions } = useEmails(false);
+  const selectedEmail = selectedEmailId ? (emails.find((e) => e.id === selectedEmailId) ?? null) : null;
 
   const categoryCount = emails.reduce(
     (acc, email) => {
@@ -105,7 +109,12 @@ export function InboxPage() {
 
           {/* Email Feed */}
           {visibleEmails.length > 0 ? (
-            <EmailBundle emails={visibleEmails} actions={actions} categories={categories} layoutKey={filter} />
+            <EmailBundle
+              emails={visibleEmails}
+              actions={actions}
+              onOpenEmail={setSelectedEmailId}
+              layoutKey={filter}
+            />
           ) : (
             <EmptyState
               icon="🎉"
@@ -115,6 +124,15 @@ export function InboxPage() {
           )}
         </div>
       </main>
+
+      {selectedEmail && (
+        <EmailModal
+          email={selectedEmail}
+          actions={actions}
+          categories={categories}
+          onClose={() => setSelectedEmailId(null)}
+        />
+      )}
     </div>
   );
 }

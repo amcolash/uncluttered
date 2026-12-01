@@ -165,6 +165,26 @@
   .category-btn:hover .count-pill {
     @apply text-text-primary;
   }
+
+  /* Native CSS masonry for browsers supporting display: grid-lanes */
+  @supports (display: grid-lanes) {
+    .masonry-grid-lanes {
+      display: grid-lanes;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+
+    @media (min-width: 640px) {
+      .masonry-grid-lanes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .masonry-grid-lanes {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  }
 }
 
 /* Restore container max-width utilities shadowed by --spacing-{xs..3xl} tokens */

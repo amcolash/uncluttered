@@ -1,30 +1,54 @@
 import { AnimatePresence } from 'motion/react';
 
-import type { Category, Email, EmailActions } from 'hooks/useEmails';
+import { useBreakpoint } from 'hooks/useBreakpoint';
+import type { Email, EmailActions } from 'hooks/useEmails';
 
 import { InboxCard } from './InboxCard';
+
+const supportsGridLanes = typeof CSS !== 'undefined' && Boolean(CSS.supports?.('display', 'grid-lanes'));
 
 export function EmailBundle({
   emails,
   actions,
-  categories = [],
+  onOpenEmail,
   layoutKey,
 }: {
   emails: Email[];
   actions: EmailActions;
-  categories?: Category[];
+  onOpenEmail: (emailId: string) => void;
   layoutKey?: string;
 }) {
+  const breakpoint = useBreakpoint();
+
+  if (supportsGridLanes) {
+    return (
+      <section aria-label="Email feed" className="masonry-grid-lanes gap-md w-full max-w-5xl pb-24 sm:pb-0">
+        <AnimatePresence key={layoutKey}>
+          {emails.map((email) => (
+            <InboxCard key={email.id} email={email} actions={actions} onOpen={onOpenEmail} />
+          ))}
+        </AnimatePresence>
+      </section>
+    );
+  }
+
+  const columnCount = breakpoint === 'sm' ? 1 : breakpoint === 'md' || breakpoint === 'lg' ? 2 : 3;
+  const columns = Array.from({ length: columnCount }, () => [] as Email[]);
+  emails.forEach((email, index) => {
+    columns[index % columnCount].push(email);
+  });
+
   return (
-    <section
-      aria-label="Email feed"
-      className="gap-md grid w-full max-w-5xl break-inside-avoid pb-24 sm:grid-cols-2 sm:pb-0 lg:grid-cols-3"
-    >
-      <AnimatePresence key={layoutKey}>
-        {emails.map((email) => (
-          <InboxCard key={email.id} email={email} actions={actions} categories={categories} />
-        ))}
-      </AnimatePresence>
+    <section aria-label="Email feed" className="gap-md flex w-full max-w-5xl items-start pb-24 sm:pb-0">
+      {columns.map((colEmails, colIndex) => (
+        <div key={colIndex} className="gap-md flex min-w-0 flex-1 flex-col">
+          <AnimatePresence key={layoutKey}>
+            {colEmails.map((email) => (
+              <InboxCard key={email.id} email={email} actions={actions} onOpen={onOpenEmail} />
+            ))}
+          </AnimatePresence>
+        </div>
+      ))}
     </section>
   );
 }

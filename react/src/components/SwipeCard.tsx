@@ -63,8 +63,8 @@ export function SwipeCard({ onSwipe, index, className, children }: SwipeCardProp
   return (
     <motion.div
       className={twMerge(
-        'rounded-card border-border-default bg-surface-card p-sm text-text-primary shadow-elevated flex origin-bottom touch-pan-y flex-col border transition-all duration-75 select-none hover:cursor-grab active:cursor-grabbing',
-        'aspect-3/4 max-h-[65vh] w-[84vw] max-w-96 sm:w-[70vw]',
+        'rounded-card border-border-default bg-surface-card p-md text-text-primary shadow-elevated flex origin-bottom touch-pan-y flex-col border transition-all duration-75 select-none hover:cursor-grab active:cursor-grabbing',
+        'aspect-3/4 max-h-96 w-[84vw] max-w-96 sm:w-[70vw]',
         index === 0 && 'hover:border-border-strong hover:scale-102',
         className
       )}
@@ -79,18 +79,20 @@ export function SwipeCard({ onSwipe, index, className, children }: SwipeCardProp
       }}
       animate={{ scale: index === 0 ? 1.05 : 1, y: index * -10 }}
     >
-      <motion.div
-        className="bg-status-success p-sm text-text-primary shadow-elevated absolute top-6 right-6 z-10 rounded-full"
-        style={{ opacity: checkOpacity }}
-      >
-        <FaCheck />
-      </motion.div>
-      <motion.div
-        className="bg-status-danger p-sm text-text-primary shadow-elevated absolute top-6 left-6 z-10 rounded-full"
-        style={{ opacity: skipOpacity }}
-      >
-        <FaTimes />
-      </motion.div>
+      <div className="pointer-events-none absolute inset-0 bottom-16 z-10 flex items-end justify-center">
+        <motion.div
+          className="bg-status-success p-sm text-text-primary shadow-elevated flex size-16 translate-x-1/2 items-center justify-center rounded-full"
+          style={{ opacity: checkOpacity }}
+        >
+          <FaCheck size={32} />
+        </motion.div>
+        <motion.div
+          className="bg-status-danger p-sm text-text-primary shadow-elevated flex size-16 -translate-x-1/2 items-center justify-center rounded-full"
+          style={{ opacity: skipOpacity }}
+        >
+          <FaTimes size={32} />
+        </motion.div>
+      </div>
 
       {children}
 
@@ -129,5 +131,5 @@ export function SwipeCard({ onSwipe, index, className, children }: SwipeCardProp
 
 // Only show the top 5 cards and reverse the order so the first card is on top
 export function CardStack({ children }: { children: ReactNode[] }) {
-  return <div className="grid place-items-center pt-8">{children.slice(0, 5).reverse()}</div>;
+  return <div className="grid place-items-center pt-16">{children.slice(0, 5).reverse()}</div>;
 }
